@@ -317,6 +317,7 @@ async function openZip(file){
        if(/proyecto/i.test(label))linked.set(type+'|'+field.name,'proyecto');
      }
    }
+   await captureSigs();
    deriveMaster();S.active=null;
    renderMaster();renderTabs();renderActiveFields(false);
    const supports=[...S.entries.keys()].filter(p=>isSupport(p)&&!p.endsWith('/')).length;
@@ -370,6 +371,64 @@ async function saveZip(){
  finally{els.save.disabled=false;els.save.textContent='Generar ZIP corregido'}
 }
 
+
+const SIG_SRC={user:[['E1',0],['E6',0],['AR',2],['DJ',0]],tech:[['RETIE',0],['EC',7]]};
+const SIG_POS={
+ E1:[['user',0,240,427,180,40]],E6:[['user',0,120,250,180,40]],AR:[['user',2,80,435,180,40]],DJ:[['user',0,170,75,180,40]],
+ RETIE:[['tech',0,230,115,180,40]],EC:[['tech',7,55,160,268,52]]
+};
+async function inflate(u8){const ds=new DecompressionStream('deflate');const w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer())}
+async function imgKeys(bytes,pageIdx){
+ const {PDFName,PDFDict,PDFRawStream}=PDFLib; const keys=new Set();
+ const pdf=await PDFDocument.load(bytes,{ignoreEncryption:true,updateMetadata:false});
+ const page=pdf.getPages()[pageIdx]; const xo=page?.node.Resources()?.lookupMaybe(PDFName.of('XObject'),PDFDict);
+ if(xo)for(const [,ref] of xo.entries()){const st=pdf.context.lookup(ref); if(st instanceof PDFRawStream)keys.add(st.contents.length+':'+st.dict.get(PDFName.of('Width'))+'x'+st.dict.get(PDFName.of('Height')))}
+ return keys;
+}
+async function findSig(bytes,pageIdx,type){
+ let base=new Set(); try{const r=await fetch(DOC_FILES[type]);if(r.ok)base=await imgKeys(new Uint8Array(await r.arrayBuffer()),pageIdx)}catch(_){}
+ try{
+   const {PDFName,PDFDict,PDFRawStream}=PDFLib;
+   const pdf=await PDFDocument.load(bytes,{ignoreEncryption:true,updateMetadata:false});
+   const page=pdf.getPages()[pageIdx]; if(!page)return null;
+   const xo=page.node.Resources()?.lookupMaybe(PDFName.of('XObject'),PDFDict); if(!xo)return null;
+   const num=(d,k)=>d.get(PDFName.of(k))?.asNumber?.();
+   const raw=async st=>{const f=String(st.dict.get(PDFName.of('Filter'))||'');return f.includes('FlateDecode')?await inflate(st.contents):f===''?st.contents:null};
+   for(const [name,ref] of xo.entries()){
+     const st=pdf.context.lookup(ref); if(!(st instanceof PDFRawStream))continue;
+     if(base.has(st.contents.length+':'+st.dict.get(PDFName.of('Width'))+'x'+st.dict.get(PDFName.of('Height'))))continue;
+     const w=num(st.dict,'Width'),h=num(st.dict,'Height'); const px=await raw(st); if(!w||!h||!px)continue;
+     const comps=px.length/(w*h)>=3?3:1; if(px.length<w*h*comps)continue;
+     let alpha=null; const sm=st.dict.get(PDFName.of('SMask'));
+     if(sm){const ss=pdf.context.lookup(sm); if(ss instanceof PDFRawStream)alpha=await raw(ss)}
+     const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d');const im=cx.createImageData(w,h);
+     for(let i=0;i<w*h;i++){
+       im.data[i*4]=px[i*comps];im.data[i*4+1]=px[i*comps+(comps>1?1:0)];im.data[i*4+2]=px[i*comps+(comps>1?2:0)];
+       im.data[i*4+3]=alpha&&alpha.length>=w*h?alpha[i]:255;
+     }
+     cx.putImageData(im,0,0); return cv.toDataURL('image/png');
+   }
+ }catch(e){console.warn('firma',e)}
+ return null;
+}
+async function captureSigs(){
+ S.sigs={user:null,tech:null};
+ for(const kind of ['user','tech'])for(const [t,pg] of SIG_SRC[kind]){
+   const d=S.docs.get(t); if(!d||S.sigs[kind])continue;
+   S.sigs[kind]=await findSig(d.original,pg,t);
+ }
+}
+async function stampSigs(doc){
+ const cfg=SIG_POS[doc.type]; if(!cfg)return;
+ const pdf=await PDFDocument.load(doc.original,{ignoreEncryption:true,updateMetadata:false}); let any=false;
+ for(const [kind,pg,x,y,w,h] of cfg){
+   const src=S.sigs?.[kind]; const page=pdf.getPages()[pg]; if(!src||!page)continue;
+   const img=await pdf.embedPng(await (await fetch(src)).arrayBuffer());
+   const sc=Math.min(w/img.width,h/img.height),iw=img.width*sc,ih=img.height*sc;
+   page.drawImage(img,{x:x+(w-iw)/2,y:y+(h-ih)/2,width:iw,height:ih}); any=true;
+ }
+ if(any){doc.original=await pdf.save({useObjectStreams:false});doc.signed=true}
+}
 const DOC_FILES={TD:'plantillas/TD.pdf',E1:'plantillas/E1.pdf',E6:'plantillas/E6.pdf',AR:'plantillas/AR.pdf',DJ:'plantillas/DJ.pdf',RETIE:'plantillas/RETIE.pdf',EC:'plantillas/EC.pdf'};
 const missingDocs=()=>DOC_ORDER.filter(t=>!S.docs.has(t));
 function docPath(type){
@@ -386,7 +445,7 @@ async function createDocs(types){
    try{
      const r=await fetch(DOC_FILES[t]); if(!r.ok)throw new Error(r.status);
      const doc=await loadPdf(docPath(t),new Uint8Array(await r.arrayBuffer()));
-     doc.type=t;doc.added=true;S.docs.set(t,doc);done.push(t);
+     doc.type=t;doc.added=true;await stampSigs(doc);S.docs.set(t,doc);done.push(t);
    }catch(e){console.error(t,e);fail.push(t)}
  }
  if(done.length){
