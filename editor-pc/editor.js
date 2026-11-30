@@ -430,7 +430,8 @@ async function stampSigs(doc){
  if(any){doc.original=await pdf.save({useObjectStreams:false});doc.signed=true}
 }
 const DOC_FILES={TD:'plantillas/TD.pdf',E1:'plantillas/E1.pdf',E6:'plantillas/E6.pdf',AR:'plantillas/AR.pdf',DJ:'plantillas/DJ.pdf',RETIE:'plantillas/RETIE.pdf',EC:'plantillas/EC.pdf'};
-const missingDocs=()=>DOC_ORDER.filter(t=>!S.docs.has(t));
+const ADDABLE=DOC_ORDER.filter(t=>t!=='TD');
+const missingDocs=()=>ADDABLE.filter(t=>!S.docs.has(t));
 function docPath(type){
  const ref=[...S.docs.values()].find(d=>!d.added);
  const dir=ref&&ref.path.includes('/')?ref.path.slice(0,ref.path.lastIndexOf('/')+1):'';
@@ -463,7 +464,7 @@ function askDocs(auto){
  const m=document.createElement('div');m.className='gs-modal';
  m.innerHTML='<div class="gs-modal-box"><h3>'+(auto?'Faltan documentos en este paquete':'Agregar documentos')+'</h3><div class="gs-modal-list"></div><div class="gs-modal-actions"><button class="btn secondary" data-a="no">'+(auto?'No crear':'Cancelar')+'</button><button class="btn primary" data-a="ok">Crear seleccionados</button></div></div>';
  const list=m.querySelector('.gs-modal-list');
- for(const t of DOC_ORDER){
+ for(const t of ADDABLE){
    const has=S.docs.has(t);
    const l=document.createElement('label');l.className='gs-modal-item'+(has?' off':'');
    l.innerHTML='<input type="checkbox" value="'+t+'"'+(has?' disabled':' checked')+'><span><b>'+t+'</b> · '+DOC_LABELS[t]+'</span>'+(has?'<em>Ya incluido</em>':'');
