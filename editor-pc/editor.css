@@ -256,3 +256,14 @@ h2{margin:5px 0;font-size:22px}
   min-height:56px;
   font-size:16px;
 }
+
+.gs-modal{position:fixed;inset:0;background:rgba(31,35,40,.45);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
+.gs-modal-box{background:#fff;border-radius:18px;padding:22px;max-width:440px;width:100%;box-shadow:var(--shadow)}
+.gs-modal-box h3{margin:0 0 14px;font-family:"Open Sans","Segoe UI",sans-serif;font-size:18px;color:var(--ink)}
+.gs-modal-list{display:grid;gap:8px}
+.gs-modal-item{display:flex;align-items:center;gap:10px;padding:10px 13px;border:1px solid var(--secondary);border-radius:13px;cursor:pointer;font-weight:500}
+.gs-modal-item input{accent-color:var(--primary);width:18px;height:18px}
+.gs-modal-item.off{opacity:.55;cursor:default}
+.gs-modal-item em{margin-left:auto;font-size:11px;color:var(--muted);font-style:normal}
+.gs-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.gs-modal-actions .btn:disabled{opacity:.5;cursor:default}

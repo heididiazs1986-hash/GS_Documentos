@@ -326,6 +326,7 @@ async function openZip(file){
    els.legacy.style.display='';
    els.workspace.classList.remove('hidden');els.openCard.classList.add('hidden');els.status.textContent='Paquete listo para editar';
    toast('ZIP cargado. El original permanecerá intacto.');
+   if(missingDocs().length)askDocs(true);
  }catch(e){console.error(e);els.status.textContent='No se pudo abrir';toast('No fue posible abrir el ZIP: '+e.message)}
 }
 async function writeField(pdf,fieldModel){
@@ -352,6 +353,12 @@ async function saveZip(){
      }
      if(!path.toUpperCase().endsWith('GS_REGISTRO.JSON'))out.file(path,bytes);
    }
+   for(const [type,d] of S.docs){
+     if(!d.added)continue;
+     const pdf=await PDFDocument.load(d.original,{ignoreEncryption:true,updateMetadata:false});
+     for(const f of d.fields.values())await writeField(pdf,f);
+     out.file(d.path,await pdf.save({updateFieldAppearances:true,useObjectStreams:false}));
+   }
    const manifest={schema:'gs-documentos-editor/1',createdAt:new Date().toISOString(),sourceFile:S.sourceFile?.name||'',master:S.master,documents:{}};
    for(const [type,d] of S.docs)manifest.documents[type]={path:d.path,fields:Object.fromEntries([...d.fields].map(([k,v])=>[k,{type:v.type,value:v.value}]))};
    out.file('GS_REGISTRO.json',JSON.stringify(manifest,null,2));
@@ -362,10 +369,61 @@ async function saveZip(){
  }catch(e){console.error(e);toast('Error al generar el ZIP corregido: '+e.message)}
  finally{els.save.disabled=false;els.save.textContent='Generar ZIP corregido'}
 }
+
+const DOC_FILES={TD:'plantillas/TD.pdf',E1:'plantillas/E1.pdf',E6:'plantillas/E6.pdf',AR:'plantillas/AR.pdf',DJ:'plantillas/DJ.pdf',RETIE:'plantillas/RETIE.pdf',EC:'plantillas/EC.pdf'};
+const missingDocs=()=>DOC_ORDER.filter(t=>!S.docs.has(t));
+function docPath(type){
+ const ref=[...S.docs.values()].find(d=>!d.added);
+ const dir=ref&&ref.path.includes('/')?ref.path.slice(0,ref.path.lastIndexOf('/')+1):'';
+ const ced=String(S.master.cedula||'').replace(/[^\w.-]+/g,'_')||'Sin_identificacion';
+ const f=isoDate(S.master.fecha)||new Date().toISOString().slice(0,10);
+ return dir+(type==='TD'?'TD_'+ced+'_'+f+'.pdf':type==='EC'?'EC_Esquema_constructivo.pdf':type+'.pdf');
+}
+async function createDocs(types){
+ const done=[],fail=[];
+ for(const t of types){
+   if(S.docs.has(t))continue;
+   try{
+     const r=await fetch(DOC_FILES[t]); if(!r.ok)throw new Error(r.status);
+     const doc=await loadPdf(docPath(t),new Uint8Array(await r.arrayBuffer()));
+     doc.type=t;doc.added=true;S.docs.set(t,doc);done.push(t);
+   }catch(e){console.error(t,e);fail.push(t)}
+ }
+ if(done.length){
+   Object.keys(S.master).forEach(applyMaster);
+   renderTabs();renderActiveFields(false);
+   const added=[...S.docs.values()].filter(d=>d.added).length;
+   els.summary.textContent='E6 y DJ · '+[...S.entries.keys()].filter(p=>isSupport(p)).length+' soportes · '+added+' agregados';
+ }
+ toast((done.length?'Agregados: '+done.join(', ')+'. Se incluirán en el ZIP corregido':'')+(fail.length?(done.length?' · ':'')+'No se pudieron crear: '+fail.join(', '):''));
+}
+function askDocs(auto){
+ const miss=missingDocs();
+ if(!miss.length){toast('El paquete ya tiene todos los documentos');return}
+ document.querySelector('.gs-modal')?.remove();
+ const m=document.createElement('div');m.className='gs-modal';
+ m.innerHTML='<div class="gs-modal-box"><h3>'+(auto?'Faltan documentos en este paquete':'Agregar documentos')+'</h3><div class="gs-modal-list"></div><div class="gs-modal-actions"><button class="btn secondary" data-a="no">'+(auto?'No crear':'Cancelar')+'</button><button class="btn primary" data-a="ok">Crear seleccionados</button></div></div>';
+ const list=m.querySelector('.gs-modal-list');
+ for(const t of DOC_ORDER){
+   const has=S.docs.has(t);
+   const l=document.createElement('label');l.className='gs-modal-item'+(has?' off':'');
+   l.innerHTML='<input type="checkbox" value="'+t+'"'+(has?' disabled':' checked')+'><span><b>'+t+'</b> · '+DOC_LABELS[t]+'</span>'+(has?'<em>Ya incluido</em>':'');
+   list.appendChild(l);
+ }
+ const sync=()=>{m.querySelector('[data-a=ok]').disabled=!list.querySelector('input:checked')};
+ list.addEventListener('change',sync);sync();
+ m.addEventListener('click',async e=>{
+   const a=e.target.dataset?.a; if(!a)return;
+   if(a==='ok'){const sel=[...list.querySelectorAll('input:checked')].map(i=>i.value);m.remove();await createDocs(sel)}
+   else m.remove();
+ });
+ document.body.appendChild(m);
+}
 function reset(){location.reload()}
 els.zipInput.onchange=()=>els.zipInput.files?.[0]&&openZip(els.zipInput.files[0]);
 ['dragenter','dragover'].forEach(ev=>els.drop.addEventListener(ev,e=>{e.preventDefault();els.drop.classList.add('drag')}));
 ['dragleave','drop'].forEach(ev=>els.drop.addEventListener(ev,e=>{e.preventDefault();els.drop.classList.remove('drag')}));
 els.drop.addEventListener('drop',e=>{const f=[...e.dataTransfer.files].find(x=>/\.zip$/i.test(x.name));if(f)openZip(f);else toast('Selecciona un archivo ZIP')});
 els.save.onclick=saveZip;
+q('#addDocsBtn').onclick=()=>askDocs(false);
 })();
