@@ -1,8 +1,8 @@
 /* GS Documentos v203 · Sync - Drive: guarda cada ZIP generado y lo sube a Google Drive */
 (()=>{
   'use strict';
-  // URL /exec de la aplicación web de Apps Script (drive/Code.gs). Vacía = botón oculto.
-  const URL_NUBE=globalThis.GS_NUBE_URL||'';
+  // URL /exec de la aplicación web de Apps Script (drive/Code.gs).
+  const URL_NUBE=globalThis.GS_NUBE_URL||'https://script.google.com/macros/s/AKfycbwfG8a88j-wyRn6IaMcA6F7rTjvqTQidJY9UWVDGAQUjry8apZQQKw2SgyaYOIyX3Kc/exec';
   if(!URL_NUBE)return;
 
   const DB='GS_DOCS_NUBE',ST='zips';
