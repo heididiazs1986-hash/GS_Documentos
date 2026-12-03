@@ -74,7 +74,7 @@
     if(enviando){b.textContent='⏳ Enviando';b.disabled=true}else{b.textContent='☁️ Sync - Drive';b.disabled=!pendientes;pintar()}
   }
 
-  globalThis.GSNube={guardar};
+  globalThis.GSNube={guardar,enviar};
   new MutationObserver(colocar).observe(document.body,{childList:true,subtree:true});
   colocar();
 })();

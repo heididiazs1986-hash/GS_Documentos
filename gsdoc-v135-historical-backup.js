@@ -331,6 +331,13 @@
 
       triggerDownload(packageBlob,stem+'.zip');
 
+      if(globalThis.GSNube){
+        try{
+          await globalThis.GSNube.guardar(packageBlob,stem+'.zip');
+          if(await confirmDownload('¿Sincronizar con Drive ahora?',{cancel:'Después',accept:'Sync - Drive'}))await globalThis.GSNube.enviar();
+        }catch(e){console.warn('GS nube',e);toast('El ZIP no quedó en la cola de Drive.',6000)}
+      }
+
       let ok=false;
       for(;;){
         const first=await confirmDownload(
