@@ -367,7 +367,7 @@
         set(p,m){if(!ov)return;p=Math.max(0,Math.min(100,Math.round(p)));bar.style.width=p+'%';pct.textContent=p+'%';if(m)msg.textContent=m},
         end(){if(ov){ov.remove();ov=null}}
       }})();
-    function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000)}
+    function downloadBlob(blob,name){if(/\.zip$/i.test(name))globalThis.GSNube?.guardar(blob,name).catch(e=>console.warn('GS nube',e));const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000)}
     function cleanName(s){return (s||'GS_Documentos').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'GS_Documentos'}
     function pad2(n){return String(n).padStart(2,'0')}
     function dateParts(value){
