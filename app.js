@@ -899,7 +899,7 @@
     ];
     const REG_STEPS=['Usuario y predio','Condiciones','Instalación','Estado técnico','Tratamiento de datos','Ubicación y firma'];
     const txtKey='GS_DOCS_TXT_BASE_V1';
-    function todayISO(){return new Date().toISOString().slice(0,10)}
+    function todayISO(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
     function yesNo(id,label,value='No',required=true,auto=false){return `<div class="reg-field"><label>${label}${required?' <span class="req">*</span>':''}</label><div class="${auto?'seg-wrap':''}"><div class="seg ${auto?'auto':''}" data-seg="${id}" ${auto?'aria-disabled="true"':''}><button type="button" data-value="Sí" class="${value==='Sí'?'active':''}">Sí</button><button type="button" data-value="No" class="${value==='No'?'active':''}">No</button></div></div></div>`}
     function zoneSeg(value='Urbana'){return `<div class="reg-field"><label>Tipo Zona <span class="req">*</span></label><div class="seg zone" data-seg="tipo_zona"><button type="button" data-value="Urbana" class="${value==='Urbana'?'active':''}">Urbana</button><button type="button" data-value="Rural" class="${value==='Rural'?'active':''}">Rural</button></div></div>`}
     function selectHTML(id,label,options,val='',required=true){return `<div class="reg-field"><label for="${id}">${label}${required?' <span class="req">*</span>':''}</label><select id="${id}"><option value="">Selecciona...</option>${options.map(o=>`<option ${val===o?'selected':''}>${escapeText(o)}</option>`).join('')}</select></div>`}
@@ -2534,6 +2534,11 @@
       gs77RegistrationRef=reg;
       gs77DateTouched=!!state.currentRecord?.id_registro;
     }
+    // Borrador de otro día que nadie tocó a mano: toma la fecha de hoy.
+    if(!state.currentRecord?.id_registro&&reg._fecha_auto!==false&&reg.fecha_registro&&reg.fecha_registro!==todayISO()){
+      reg.fecha_registro=todayISO();
+      if(typeof save==='function')save();
+    }
     const root=document.getElementById('register');
     if(!root)return;
     const label=[...root.querySelectorAll('label')].find(x=>/^fecha\s+de\s+registro/i.test((x.textContent||'').trim()));
@@ -2556,6 +2561,7 @@
         gs77DateTouched=true;
         state.registration=state.registration||{};
         state.registration.fecha_registro=input.value||'';
+        state.registration._fecha_auto=false;
         if(typeof save==='function')save();
       };
       input.addEventListener('input',sync);
